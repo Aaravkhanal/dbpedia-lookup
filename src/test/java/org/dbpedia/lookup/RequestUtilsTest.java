@@ -25,7 +25,7 @@ public class RequestUtilsTest {
     @Test
     public void preservesDecodedParameters() {
         for (String value : new String[] { "C++", "100%", "%2B", "a+b & café" }) {
-            assertEquals(value, RequestUtils.getStringParameter(request(Map.of("query", value)),
+            assertEquals("Preserve servlet parameter: " + value, value, RequestUtils.getStringParameter(request(Map.of("query", value)),
                     new String[] { "QueryString", "query" }, null));
         }
     }
