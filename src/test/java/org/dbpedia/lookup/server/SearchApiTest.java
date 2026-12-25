@@ -69,12 +69,30 @@ public class SearchApiTest {
     }
 
     @Test
-    public void encodedSearchParametersDoNotFail() throws Exception {
-        for (String value : new String[] { "100%25", "C%2B%2B", "%252B" }) {
-            assertEquals(200, lookup.get("/api/search?query=" + value).statusCode());
+    public void encodedSearchParametersPreserveExactMatches() throws Exception {
+        try (TestLookup exact = TestLookup.start()) {
+            exact.memoryDataSource(TestLookup.turtle(IndexingTest.PREFIXES
+                    + "ex:percent rdfs:label \"100%\" .\n"
+                    + "ex:plus rdfs:label \"C++\" .\n"
+                    + "ex:escape rdfs:label \"%2B\" .\n"));
+            exact.createField(IndexingTest.ID_FIELD);
+            exact.createField(LABEL.replace("\"text\"", "\"string\"")
+                    .replace("\"queryByDefault\":true", "\"queryByDefault\":true,\"exact\":true,\"tokenize\":false"));
+            assertEquals(200, exact.form("/api/index/rebuild").statusCode());
+
+            String[] encoded = { "100%25", "C%2B%2B", "%252B" };
+            String[] decoded = { "100%", "C++", "%2B" };
+            String[] resources = { "percent", "plus", "escape" };
+            for (int i = 0; i < encoded.length; i++) {
+                List<String> expected = List.of("http://example.org/" + resources[i]);
+                HttpResponse<String> get = exact.get("/api/search?query=" + encoded[i]);
+                assertEquals(get.body(), 200, get.statusCode());
+                assertEquals(expected, ids(TestLookup.json(get)));
+                HttpResponse<String> post = exact.form("/api/search", "query", decoded[i]);
+                assertEquals(post.body(), 200, post.statusCode());
+                assertEquals(expected, ids(TestLookup.json(post)));
+            }
         }
-        assertEquals(200, lookup.form("/api/search", "query", "100%").statusCode());
-        assertEquals(200, lookup.form("/api/search", "query", "C++").statusCode());
     }
 
     @Test
